@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Circle &amp; Square</title>
+<meta name="claude:search" content="A logic puzzle with red circles and blue squares on a donut-shaped grid or a hexagonal honeycomb, similar to Tango, Binairo+ or Takuzu. Use sum anchors, equals and cross clues, balance and no-three-in-a-row rules, with hints, undo and a timer.">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#F8F9FA;--card:#fff;--ink:#1c1f2b;--mute:#626879;--line:#c9cdd6;--lock:#e9ebf0;--dead:#dfe2e8;--bad:#fbd5d7;--why:#dcf3e9;--hint:#10875f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#14161d;--card:#1d202a;--ink:#eceef5;--mute:#9ba1b3;--line:#474d5e;--lock:#2e3342;--dead:#0e1015;--bad:#57262e;--why:#1d4438;--hint:#3fcf9f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#14161d;--card:#1d202a;--ink:#eceef5;--mute:#9ba1b3;--line:#474d5e;--lock:#2e3342;--dead:#0e1015;--bad:#57262e;--why:#1d4438;--hint:#3fcf9f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Libre Franklin",Arial,sans-serif}
+main{max-width:480px;margin:auto;padding:20px 12px 32px}
+header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double var(--line);margin-bottom:14px}
+h1{font:600 2rem Newsreader,Georgia,serif;margin:0 0 6px}
+#time{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.row{display:flex;gap:6px;margin-bottom:10px}
+.row>*{flex:1}
+.row span{flex:.3}
+button{font:500 .9rem "Libre Franklin",Arial,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 2px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--hint)}
+button[aria-pressed=true],.primary{background:var(--ink);color:var(--card);border-color:var(--ink)}
+svg{display:block}
+#board{width:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin-bottom:10px}
+.c{cursor:pointer;outline:0;touch-action:manipulation}
+.c .bg{fill:var(--card);stroke:var(--line);stroke-width:.03}
+.lock .bg{fill:var(--lock)}
+.why .bg{fill:var(--why)}
+.bad .bg{fill:var(--bad);stroke:#E53935;stroke-width:.06}
+.hint .bg,.c:focus-visible .bg{stroke:var(--hint);stroke-width:.1}
+.s{animation:pop .2s ease-out;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}}
+.badge{pointer-events:none;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.badge circle{fill:var(--card);stroke:var(--ink);stroke-width:.025}
+.badge text{fill:var(--ink)}
+.sum circle{stroke:#E53935;stroke-width:.045}
+.badge.bad circle{fill:#c62828}
+.badge.bad text{fill:#fff}
+#msg{min-height:3em;margin:0 0 8px;color:var(--mute)}
+summary{cursor:pointer;font-weight:700;padding:10px 0}
+.ex{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em}
+#win{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:20px;z-index:5}
+#win[hidden]{display:none}
+#win .card{text-align:center;width:min(320px,100%)}
+#win h2{font:600 2rem Newsreader,Georgia,serif;margin:0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Circle &amp; Square</h1><div id="time">0:00</div></header>
+<div class="card">
+<div class="row" id="picks"><button data-s="donut">Donut 6x6</button><button data-s="hex">Hexagon</button><span></span><button data-l="easy">Easy</button><button data-l="medium">Medium</button><button data-l="hard">Hard</button></div>
+<svg id="board" role="group" aria-label="Puzzle board"></svg>
+<p id="msg" aria-live="polite"></p>
+<div class="row"><button id="undo">Undo</button><button id="reset">Reset</button><button id="hintBtn">Hint</button><button id="new" class="primary">New game</button></div>
+</div>
+<details><summary>How to play</summary>
+<p>Fill every cell with a red circle <b class="ex" data-v="1"></b> or a blue square <b class="ex" data-v="2"></b>. Tap to cycle empty, circle, square. Right-click cycles backwards. Cells with a padlock are fixed.</p>
+<p><b>No three in a row.</b> <b class="ex" data-v="1"></b><b class="ex" data-v="1"></b><b class="ex" data-v="2"></b> is fine, <b class="ex" data-v="1"></b><b class="ex" data-v="1"></b><b class="ex" data-v="1"></b> is not.</p>
+<p><b>Sum anchors</b> (red-ringed numbers) count the red circles touching that point: 4 cells on the donut, 3 on the hexagon. A 1 on the donut means one circle and three squares.</p>
+<p><b>=</b> means the two neighbors match. <b>×</b> means they differ.</p>
+<p><b>Donut.</b> The sunken center breaks a line, so cells on opposite sides of it are not neighbors. Each row and column still needs equal circles and squares across all its cells.</p>
+<p><b>Hexagon.</b> Lines run three ways: across, ↘ and ↙. A line of 4 needs 2 of each. A line of 3 allows at most 2 of either, and a line of 5 at most 3. The whole board has 9 or 10 of each.</p>
+</details>
+</main>
+<div id="win" hidden role="dialog" aria-modal="true" aria-label="Puzzle solved"><div class="card"><h2>Solved!</h2><p id="wp"></p><div class="row"><button id="close">View board</button><button id="again" class="primary">New game</button></div></div></div>
+<script>
+const $=s=>document.querySelector(s), NAME=['','red circle','blue square'];
+const shape=(v,x,y)=>v==1?`<circle class="s" cx="${x}" cy="${y}" r=".25" fill="#E53935"/>`:v==2?`<rect class="s" x="${x-.23}" y="${y-.23}" width=".46" height=".46" rx=".05" fill="#1E88E5"/>`:'';
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const near=(a,b)=>Math.abs(Math.hypot(a.x-b.x,a.y-b.y)-1)<.01;
+/* A constraint caps how many circles (max[1]) and squares (max[2]) a set of cells may hold. */
+const cap=(ids,red,blue,why)=>({ids,max:[0,red,blue],why});
+
+function geometry(kind){
+  const cells=[],lines=[];
+  if(kind=='donut'){
+    for(let r=0;r<6;r++) for(let c=0;c<6;c++)
+      if(!(r>1&&r<4&&c>1&&c<4)) cells.push({x:c+.5,y:r+.5,keys:['Row '+(r+1),'Column '+(c+1)]});
+  } else {
+    for(let r=-2;r<=2;r++) for(let q=-2;q<=2;q++)
+      if(Math.abs(q+r)<=2) cells.push({x:q+r/2,y:r*Math.sqrt(3)/2,keys:['Row '+(r+3),'↘ diagonal '+(q+3),'↙ diagonal '+(3-q-r)]});
+  }
+  const map={};
+  cells.forEach((c,i)=>c.keys.forEach(k=>(map[k]=map[k]||[]).push(i)));
+  const cons=[];
+  for(const [name,ids] of Object.entries(map)){
+    lines.push(ids);
+    const m=Math.ceil(ids.length/2);
+    cons.push(cap(ids,m,m,v=>`${name} already has its maximum of ${m} ${NAME[v]}s`));
+    for(let s=0;s+2<ids.length;s++){
+      const t=ids.slice(s,s+3);
+      if(near(cells[t[0]],cells[t[1]])&&near(cells[t[1]],cells[t[2]]))
+        cons.push(cap(t,2,2,v=>`Triplet prevention: two ${NAME[v]}s are already in this stretch of three in ${name}`));
+    }
+  }
+  if(kind=='hex') cons.push(cap(cells.map((_,i)=>i),10,10,v=>`The board already has its limit of 10 ${NAME[v]}s`));
+  const pairs=[],points=[],n=cells.length;
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) if(near(cells[i],cells[j])){
+    pairs.push([i,j]);
+    if(kind=='hex') for(let k=j+1;k<n;k++) if(near(cells[i],cells[k])&&near(cells[j],cells[k]))
+      points.push([i,j,k]);
+  }
+  if(kind=='donut') for(let y=1;y<6;y++) for(let x=1;x<6;x++){
+    const q=cells.map((c,i)=>Math.abs(c.x-x)<.6&&Math.abs(c.y-y)<.6?i:-1).filter(i=>i>=0);
+    if(q.length==4) points.push(q);
+  }
+  return {cells,cons,pairs,points};
+}
+
+const count=(g,ids,v)=>ids.reduce((n,i)=>n+(g[i]==v),0);
+function broken(P,g){
+  for(const C of P.cons) for(const v of [1,2])
+    if(count(g,C.ids,v)>C.max[v]) return C.why(v).replace('already has','would exceed');
+  for(const q of P.rels)
+    if(g[q.a]&&g[q.b]&&(g[q.a]==g[q.b])!=q.eq) return `an ${q.eq?'=':'×'} sign would be broken`;
+}
+function basic(P,g){
+  for(const C of P.cons) for(const v of [1,2]){
+    const i=C.ids.find(x=>!g[x]);
+    if(i!=null&&count(g,C.ids,v)>=C.max[v]) return {i,v:3-v,cells:C.ids,why:`${C.why(v)}, so this must be a ${NAME[3-v]}.`};
+  }
+  for(const q of P.rels) for(const [a,i] of [[q.a,q.b],[q.b,q.a]]) if(g[a]&&!g[i]){
+    const v=q.eq?g[a]:3-g[a];
+    return {i,v,cells:[a,i],why:`The ${q.eq?'=':'×'} sign links this cell to a ${NAME[g[a]]}, so it must be a ${NAME[v]}.`};
+  }
+}
+/* Look-ahead: a shape that forces a rule to break is ruled out. */
+function deep(P,g){
+  for(let i=0;i<g.length;i++) if(!g[i]) for(const v of [1,2]){
+    const h=[...g];h[i]=v;
+    let bad,m;
+    while(!(bad=broken(P,h))&&(m=basic(P,h))) h[m.i]=m.v;
+    if(bad) return {i,v:3-v,cells:[i],why:`Look ahead: if this were a ${NAME[v]}, the forced moves that follow reach a dead end (${bad.split(':')[0].toLowerCase()}). So it must be a ${NAME[3-v]}.`};
+  }
+}
+function solvable(P,givens,look){
+  const g=[...givens];let m;
+  while(m=basic(P,g)||(look&&deep(P,g))) g[m.i]=m.v;
+  return g.every(Boolean);
+}
+
+const LEVELS={donut:{easy:[13,7,5],medium:[8,7,4],hard:[0,6,3]},hex:{easy:[7,7,4],medium:[4,6,3],hard:[0,5,2]}};
+function generate(kind,level){
+  const P=geometry(kind),[keep,na,nr]=LEVELS[kind][level],n=P.cells.length;
+  P.rels=[];
+  const sol=Array(n).fill(0);
+  (function fill(i){
+    if(i==n) return true;
+    for(const v of shuffle([1,2])){sol[i]=v;if(!broken(P,sol)&&fill(i+1)) return true}
+    sol[i]=0;return false;
+  })(0);
+  P.anchors=shuffle(P.points).slice(0,na).map(ids=>{
+    const k=count(sol,ids,1);
+    const C=cap(ids,k,ids.length-k,v=>`Sum anchor ${k} means exactly ${k} red circles and ${ids.length-k} blue squares, and it already has its ${NAME[v]}s`);
+    P.cons.push(C);return {ids,k,C};
+  });
+  P.rels=shuffle(P.pairs).slice(0,nr).map(([a,b])=>({a,b,eq:sol[a]==sol[b]}));
+  const givens=[...sol];let left=n;
+  for(const i of shuffle([...sol.keys()])){
+    if(left<=keep) break;
+    givens[i]=0;
+    if(solvable(P,givens,level!='easy')) left--; else givens[i]=sol[i];
+  }
+  return Object.assign(P,{sol,givens});
+}
+
+let kind='donut',level='easy',P,g,hist,start,done,shown,hint,last,t1,t2;
+const board=$('#board');
+const none=()=>({cells:new Set(),badges:new Set()});
+function errors(){
+  const e=none();
+  P.cons.forEach(C=>{for(const v of [1,2]) if(count(g,C.ids,v)>C.max[v]){
+    C.ids.forEach(i=>g[i]==v&&e.cells.add(i));
+    P.anchors.forEach((a,k)=>a.C==C&&e.badges.add('a'+k));
+  }});
+  P.rels.forEach((q,k)=>{if(g[q.a]&&g[q.b]&&(g[q.a]==g[q.b])!=q.eq){e.cells.add(q.a).add(q.b);e.badges.add('r'+k)}});
+  return e;
+}
+function paint(){
+  board.querySelectorAll('.c').forEach((el,i)=>{
+    const s=el.querySelector('.v');
+    if(s.dataset.v!=g[i]){s.dataset.v=g[i];s.innerHTML=shape(g[i],P.cells[i].x,P.cells[i].y)}
+    el.classList.toggle('bad',shown.cells.has(i));
+    el.classList.toggle('hint',hint?.i==i);
+    el.classList.toggle('why',!!hint?.cells?.includes(i)&&hint.cells.length<10);
+    el.setAttribute('aria-label',`${P.cells[i].keys.join(', ')}: ${NAME[g[i]]||'empty'}${P.givens[i]?', locked':''}`);
+  });
+  board.querySelectorAll('[data-b]').forEach(el=>el.classList.toggle('bad',shown.badges.has(el.dataset.b)));
+  $('#undo').disabled=!hist.length||!!done;
+  $('#reset').disabled=$('#hintBtn').disabled=!!done;
+}
+function changed(){
+  clearTimeout(t1);clearTimeout(t2);
+  hint=null;$('#msg').textContent='';
+  const now=errors();
+  for(const k of ['cells','badges']) shown[k]=new Set([...shown[k]].filter(x=>now[k].has(x)));
+  paint();
+  t1=setTimeout(()=>{shown=errors();paint()},450);
+  if(g.every(Boolean)&&!broken(P,g)) t2=setTimeout(()=>{
+    done=Date.now();$('#wp').textContent=`${kind=='hex'?'Hexagon':'Donut'}, ${level}: solved in ${clock()}.`;
+    $('#win').hidden=false;$('#again').focus();paint();
+  },450);
+}
+function move(i,d){
+  if(done||P.givens[i]) return;
+  if(!last||last.i!=i||Date.now()-last.t>800) hist.push([...g]);
+  last={i,t:Date.now()};
+  g[i]=(g[i]+d)%3;changed();
+}
+function clock(){
+  const s=((done||Date.now())-start)/1000|0;
+  return $('#time').textContent=`${s/60|0}:${String(s%60).padStart(2,'0')}`;
+}
+function badge(id,ids,text,r,cls){
+  const x=ids.reduce((s,i)=>s+P.cells[i].x,0)/ids.length,y=ids.reduce((s,i)=>s+P.cells[i].y,0)/ids.length;
+  return `<g class="badge ${cls}" data-b="${id}" font-size="${r*1.5}"><circle cx="${x}" cy="${y}" r="${r}"/><text x="${x}" y="${y}">${text}</text></g>`;
+}
+function draw(){
+  const hex=kind=='hex';
+  board.setAttribute('viewBox',hex?'-2.6 -2.4 5.2 4.8':'-.05 -.05 6.1 6.1');
+  let h=hex?'':'<rect x="2.06" y="2.06" width="1.88" height="1.88" rx=".12" fill="var(--dead)" stroke="var(--mute)" stroke-width=".05"/>';
+  P.cells.forEach(({x,y},i)=>{
+    const bg=hex?`<polygon class="bg" points="${[0,1,2,3,4,5].map(k=>{const a=(k*60-90)*Math.PI/180;return `${x+.56*Math.cos(a)},${y+.56*Math.sin(a)}`}).join(' ')}"/>`:`<rect class="bg" x="${x-.5}" y="${y-.5}" width="1" height="1"/>`;
+    const lx=hex?x:x-.33,ly=hex?y-.38:y-.3;
+    const pin=P.givens[i]?`<g fill="var(--mute)" stroke="var(--mute)" stroke-width=".025"><rect x="${lx-.055}" y="${ly}" width=".11" height=".08"/><path fill="none" d="M${lx-.03} ${ly}v-.03a.03 .03 0 0 1 .06 0v.03"/></g>`:'';
+    h+=`<g class="c${P.givens[i]?' lock':''}" data-i="${i}" role="button" tabindex="0">${bg}${pin}<g class="v"></g></g>`;
+  });
+  P.rels.forEach((q,k)=>h+=badge('r'+k,[q.a,q.b],q.eq?'=':'×',.12,''));
+  P.anchors.forEach((a,k)=>h+=badge('a'+k,a.ids,a.k,.16,'sum'));
+  board.innerHTML=h;
+}
+function newGame(){
+  clearTimeout(t1);clearTimeout(t2);$('#win').hidden=true;
+  document.querySelectorAll('[data-s],[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s==kind||b.dataset.l==level));
+  $('#msg').textContent='Building a puzzle…';
+  board.style.visibility='hidden';
+  t1=setTimeout(()=>{
+    P=generate(kind,level);g=[...P.givens];hist=[];done=hint=last=null;shown=none();
+    draw();board.style.visibility='';start=Date.now();clock();$('#msg').textContent='';paint();
+  },30);
+  done=Date.now();
+}
+const cellOf=e=>e.target.closest('.c');
+board.onclick=e=>{const c=cellOf(e);if(c)move(+c.dataset.i,1)};
+board.oncontextmenu=e=>{e.preventDefault();const c=cellOf(e);if(c)move(+c.dataset.i,2)};
+board.onkeydown=e=>{const c=cellOf(e);if(c&&(e.key=='Enter'||e.key==' ')){e.preventDefault();move(+c.dataset.i,e.shiftKey?2:1)}};
+$('#picks').onclick=e=>{const d=e.target.dataset;if(d.s||d.l){kind=d.s||kind;level=d.l||level;newGame()}};
+$('#new').onclick=$('#again').onclick=newGame;
+$('#close').onclick=()=>$('#win').hidden=true;
+$('#undo').onclick=()=>{if(hist.length&&!done){g=hist.pop();last=null;changed()}};
+$('#reset').onclick=()=>{if(!done&&g.some((v,i)=>v!=P.givens[i])){hist.push([...g]);g=[...P.givens];last=null;changed()}};
+$('#hintBtn').onclick=()=>{
+  if(done) return;
+  const w=g.findIndex((v,i)=>v&&v!=P.sol[i]);
+  hint=w>=0?{i:w,why:`This ${NAME[g[w]]} doesn’t fit the solution, even if it breaks no rule yet. Change or clear it first.`}:basic(P,g)||deep(P,g);
+  if(!hint) return;
+  $('#msg').textContent=hint.why;paint();
+};
+document.querySelectorAll('.ex').forEach(e=>e.innerHTML=`<svg viewBox="-.3 -.3 .6 .6">${shape(+e.dataset.v,0,0)}</svg>`);
+setInterval(()=>{if(!done&&P)clock()},250);
+newGame();
+</script>
+</body>
+</html>
